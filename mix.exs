@@ -6,7 +6,7 @@ defmodule HereEx.MixProject do
   def project do
     [
       app: :here_ex,
-      version: "0.1.0",
+      version: "0.1.1",
       elixir: "~> 1.18",
       name: "HereEx",
       description: "An Elixir client for HERE APIs, starting with Network Positioning v2.",
