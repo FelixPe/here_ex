@@ -1,0 +1,8 @@
+/_build/
+/deps/
+/doc/
+/*.tar
+/erl_crash.dump
+.env
+.env.*
+credentials.properties
