@@ -8,31 +8,48 @@ defmodule HereEx do
 
   @derive {Inspect, only: []}
   @enforce_keys [:request, :auth_params]
-  defstruct [:request, :auth_params]
+  defstruct [:request, :auth_params, :token_provider]
 
-  @opaque t :: %__MODULE__{request: Req.Request.t(), auth_params: [{String.t(), String.t()}]}
+  @opaque t :: %__MODULE__{
+            request: Req.Request.t(),
+            auth_params: [{String.t(), String.t()}],
+            token_provider: GenServer.server() | nil
+          }
 
   @doc """
-  Creates a client with exactly one non-empty `:api_key` or `:bearer_token`.
+  Creates a client with exactly one of `:api_key`, `:bearer_token`, or
+  `:token_provider` (a `HereEx.TokenProvider` process name or PID).
 
-  Bearer tokens are supplied by the caller; this library does not obtain or
-  refresh them. Optional `:req_options` are passed to Req, for example to
-  configure timeouts or use a custom Finch pool.
+  Tokens passed via `:bearer_token` are not renewed. To obtain and renew
+  tokens from a HERE credentials export, use `:token_provider` instead.
+  Optional `:req_options` are passed to Req for positioning requests.
 
   Retries and redirects are disabled by default.
   """
   @spec new(keyword()) :: t()
   def new(opts) do
+    provider = opts[:token_provider]
+
     {auth, auth_params} =
-      case {opts[:api_key], opts[:bearer_token]} do
-        {key, nil} when is_binary(key) and byte_size(key) > 0 ->
+      case {opts[:api_key], opts[:bearer_token], provider} do
+        {key, nil, nil} when is_binary(key) and byte_size(key) > 0 ->
           {nil, [{"apiKey", key}]}
 
-        {nil, token} when is_binary(token) and byte_size(token) > 0 ->
+        {nil, token, nil} when is_binary(token) and byte_size(token) > 0 ->
           {{:bearer, token}, []}
 
-        _ ->
+        {nil, nil, name} when is_atom(name) and not is_nil(name) ->
+          {nil, []}
+
+        {nil, nil, pid} when is_pid(pid) ->
+          {nil, []}
+
+        {_, _, nil} ->
           raise ArgumentError, "provide exactly one non-empty :api_key or :bearer_token"
+
+        _ ->
+          raise ArgumentError,
+                "provide exactly one authentication option: :api_key, :bearer_token, or :token_provider"
       end
 
     request =
@@ -41,6 +58,6 @@ defmodule HereEx do
       |> Keyword.put(:auth, auth)
       |> Req.new()
 
-    %__MODULE__{request: request, auth_params: auth_params}
+    %__MODULE__{request: request, auth_params: auth_params, token_provider: provider}
   end
 end

@@ -33,14 +33,45 @@ observations. Use the field names in the HERE reference; HERE validates the
 payload. See `HereEx.Positioning.locate/3` for optional query parameters and
 the request ID header.
 
-For OAuth, use
-`HereEx.new(bearer_token: System.fetch_env!("HERE_ACCESS_TOKEN"))` instead.
-Supply exactly one credential. HereEx does not read `credentials.properties`,
-nor does it obtain or refresh access tokens. If your application uses a HERE
-credentials file, obtain a token separately and pass it to the client.
-
 HTTP errors preserve the response status, headers, and body. By default,
 the client does not retry POST requests or follow redirects.
+
+## OAuth with `credentials.properties`
+
+Add a token provider to your application's supervision tree. For a mounted
+credential file, set `HERE_CREDENTIALS_FILE` to its path:
+
+```elixir
+children = [
+  {HereEx.TokenProvider,
+   name: MyApp.HereTokens, credentials_file: System.fetch_env!("HERE_CREDENTIALS_FILE")}
+]
+
+# After your supervisor starts the provider:
+client = HereEx.new(token_provider: MyApp.HereTokens)
+```
+
+If your deployment injects the file contents as a secret, replace the
+`credentials_file` option with
+`credentials_properties: System.fetch_env!("HERE_CREDENTIALS_PROPERTIES")`.
+Pass the raw multiline export. You can also read either option from your
+application's runtime config, using `config/runtime.exs` to load it from a
+secret source rather than hardcoding it.
+
+The provider reads the export when it starts and caches access tokens only
+in memory. It requests a new token on demand shortly before the current one
+expires, based on HERE's `expires_in` response. Keep the file readable only
+by the application user, never commit it, and restart the provider after
+rotating file credentials. If the contents come from injected runtime
+configuration, restart the application with the updated secret.
+
+If token acquisition fails, `HereEx.Positioning.locate/3` returns
+`{:error, {:oauth, reason}}` without sending a positioning request. An
+already-sent positioning request is not replayed if HERE rejects its token.
+
+For tokens you manage yourself, use
+`HereEx.new(bearer_token: System.fetch_env!("HERE_ACCESS_TOKEN"))`. Supply
+exactly one of `:api_key`, `:bearer_token`, and `:token_provider`.
 
 ## Development and releases
 

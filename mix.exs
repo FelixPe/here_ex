@@ -33,5 +33,7 @@ defmodule HereEx.MixProject do
     ]
   end
 
+  def application, do: [extra_applications: [:crypto]]
+
   def cli, do: [preferred_envs: [precommit: :test]]
 end

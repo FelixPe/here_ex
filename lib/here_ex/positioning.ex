@@ -29,12 +29,30 @@ defmodule HereEx.Positioning do
     * `:request_id` - a string sent as the `X-Request-ID` header.
 
   Returns `{:ok, body}` on HTTP 200, `{:error, %Req.Response{}}` on other
-  HTTP statuses, or `{:error, exception}` on request failures.
+  HTTP statuses, or `{:error, exception}` on request failures. When using
+  `HereEx.TokenProvider`, token failures return `{:error, {:oauth, reason}}`
+  without sending the positioning request.
   """
   @spec locate(HereEx.t(), map(), keyword()) ::
-          {:ok, term()} | {:error, Req.Response.t() | Exception.t()}
-  def locate(%HereEx{request: request, auth_params: auth_params}, measurements, opts \\ [])
+          {:ok, term()}
+          | {:error, Req.Response.t() | Exception.t() | {:oauth, HereEx.TokenProvider.reason()}}
+  def locate(%HereEx{} = client, measurements, opts \\ [])
       when is_map(measurements) do
+    with {:ok, request} <- authenticated_request(client) do
+      post_location(request, client.auth_params, measurements, opts)
+    end
+  end
+
+  defp authenticated_request(%HereEx{request: request, token_provider: nil}), do: {:ok, request}
+
+  defp authenticated_request(%HereEx{request: request, token_provider: provider}) do
+    case HereEx.TokenProvider.token(provider) do
+      {:ok, token} -> {:ok, Req.merge(request, auth: {:bearer, token})}
+      {:error, reason} -> {:error, {:oauth, reason}}
+    end
+  end
+
+  defp post_location(request, auth_params, measurements, opts) do
     params =
       for {option, field} <- @query_options,
           value = opts[option],
