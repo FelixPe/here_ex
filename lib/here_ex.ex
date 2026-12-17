@@ -2,8 +2,8 @@ defmodule HereEx do
   @moduledoc """
   An authenticated client for HERE APIs.
 
-  Use `new/1` to create a client, then pass it to `HereEx.Positioning.locate/3`.
-  Requests use Req's default Finch transport.
+  Use `new/1` to create a client, then pass it to `HereEx.Positioning` or
+  `HereEx.GeocodingSearch`. Requests use Req's default Finch transport.
   """
 
   @derive {Inspect, only: []}
@@ -22,7 +22,7 @@ defmodule HereEx do
 
   Tokens passed via `:bearer_token` are not renewed. To obtain and renew
   tokens from a HERE credentials export, use `:token_provider` instead.
-  Optional `:req_options` are passed to Req for positioning requests.
+  Optional `:req_options` are passed to Req for API requests.
 
   Retries and redirects are disabled by default.
   """

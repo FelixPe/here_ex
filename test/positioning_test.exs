@@ -111,6 +111,16 @@ defmodule HereEx.PositioningTest do
     Req.Test.verify!()
   end
 
+  test "does not replay a 401 for a static bearer token" do
+    Req.Test.expect(__MODULE__, fn conn -> Plug.Conn.send_resp(conn, 401, "") end)
+
+    client =
+      HereEx.new(bearer_token: "sample-token", req_options: [plug: {Req.Test, __MODULE__}])
+
+    assert {:error, %Req.Response{status: 401}} = Positioning.locate(client, @measurements)
+    Req.Test.verify!()
+  end
+
   defp client do
     HereEx.new(api_key: "test-key", req_options: [plug: {Req.Test, __MODULE__}])
   end

@@ -1,7 +1,8 @@
 # HereEx
 
-An Elixir client for HERE APIs. The first release supports
-[HERE Network Positioning v2](https://docs.here.com/positioning/reference/here-network-positioning-api-v2-postlocate).
+An Elixir client for
+[HERE Network Positioning v2](https://docs.here.com/positioning/reference/here-network-positioning-api-v2-postlocate)
+and [HERE Geocoding & Search API v7](https://docs.here.com/geocoding-and-search/docs/introduction-to-here-geocoding-search-api-v7).
 Requests use Req with Finch as the default transport.
 
 ## Installation
@@ -33,8 +34,37 @@ observations. Use the field names in the HERE reference; HERE validates the
 payload. See `HereEx.Positioning.locate/3` for optional query parameters and
 the request ID header.
 
-HTTP errors preserve the response status, headers, and body. By default,
-the client does not retry POST requests or follow redirects.
+## Geocode addresses and search for places
+
+```elixir
+client = HereEx.new(api_key: System.fetch_env!("HERE_API_KEY"))
+
+HereEx.GeocodingSearch.geocode(client, q: "Unter den Linden, Berlin")
+HereEx.GeocodingSearch.reverse_geocode(client, at: "52.521,13.3807")
+HereEx.GeocodingSearch.discover(client, q: "coffee", at: "52.521,13.3807", limit: 5)
+```
+
+`HereEx.GeocodingSearch` also supports `browse/2`, `autocomplete/2`,
+`autosuggest/2`, and `lookup/2`. Use HERE's query parameter names; a list
+of pairs lets you repeat a key such as `in`. Responses contain the full
+decoded body, not just the result items.
+
+For long routes, use `discover_post/2`, `browse_post/2`, or `autosuggest_post/2`
+with `route` in the parameters; it goes in the form body. Use `lookup_many/3`
+to look up a list of HERE IDs, or `multi_reverse_geocode/3` to reverse
+geocode multiple coordinates synchronously:
+
+```elixir
+HereEx.GeocodingSearch.multi_reverse_geocode(
+  client,
+  [[id: "a", at: "52.521,13.3807"], [id: "b", at: "48.14,11.58"]],
+  limit: 1
+)
+```
+
+The separate Batch API and restricted Signals endpoint are not supported.
+HTTP errors preserve the response status, headers, and body. The client
+does not retry requests or follow redirects by default.
 
 ## OAuth with `credentials.properties`
 
@@ -65,12 +95,12 @@ by the application user, never commit it, and restart the provider after
 rotating file credentials. If the contents come from injected runtime
 configuration, restart the application with the updated secret.
 
-If token acquisition fails, `HereEx.Positioning.locate/3` returns
-`{:error, {:oauth, reason}}` without sending a positioning request. If HERE
-returns HTTP 401 to a positioning request that used a managed token, HereEx
-returns that response as an error without replaying the POST. It discards the
-rejected token if it is still cached, so the next call fetches a fresh token
-unless another caller has already done so.
+If token acquisition fails, API calls return `{:error, {:oauth, reason}}`
+without sending the request. If HERE returns HTTP 401 to a request that
+used a managed token, HereEx discards the rejected token (if it is still
+cached), fetches a fresh one, and replays the same request once. A second
+401 is returned as `{:error, %Req.Response{status: 401}}`. Requests
+authenticated with an API key or a static bearer token are never replayed.
 
 For tokens you manage yourself, use
 `HereEx.new(bearer_token: System.fetch_env!("HERE_ACCESS_TOKEN"))`. Supply

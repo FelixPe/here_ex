@@ -121,7 +121,8 @@ defmodule HereEx.TokenProviderTest do
     Req.Test.verify!()
   end
 
-  test "refreshes a rejected bearer token on the next positioning call without replaying the POST" do
+  test "replays a rejected positioning request once with a fresh token" do
+    measurements = %{"lte" => [%{"mcc" => 262, "mnc" => 1, "eci" => 123_456}]}
     Req.Test.expect(__MODULE__, fn conn -> token_response(conn, "rejected-token", 60) end)
 
     Req.Test.expect(__MODULE__, fn conn ->
@@ -129,25 +130,26 @@ defmodule HereEx.TokenProviderTest do
       Plug.Conn.send_resp(conn, 401, "rejected")
     end)
 
-    provider = start_provider(credentials_properties: @properties)
-    client = HereEx.new(token_provider: provider, req_options: req_options())
-
-    assert {:error, %Req.Response{status: 401, body: "rejected"}} =
-             Positioning.locate(client, %{})
-
-    Req.Test.verify!()
-
     Req.Test.expect(__MODULE__, fn conn ->
       assert conn.host == "account.api.here.com"
       token_response(conn, "replacement-token", 60)
     end)
 
     Req.Test.expect(__MODULE__, fn conn ->
+      assert conn.host == "positioning.hereapi.com"
       assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer replacement-token"]
-      Req.Test.json(conn, %{})
+      assert Plug.Conn.get_req_header(conn, "x-request-id") == ["trace-1"]
+      assert {:ok, body, conn} = Plug.Conn.read_body(conn)
+      assert JSON.decode!(body) == measurements
+      Req.Test.json(conn, %{"location" => %{}})
     end)
 
-    assert {:ok, %{}} = Positioning.locate(client, %{})
+    provider = start_provider(credentials_properties: @properties)
+    client = HereEx.new(token_provider: provider, req_options: req_options())
+
+    assert {:ok, %{"location" => %{}}} =
+             Positioning.locate(client, measurements, request_id: "trace-1")
+
     Req.Test.verify!()
   end
 
@@ -162,6 +164,31 @@ defmodule HereEx.TokenProviderTest do
 
     assert :ok = TokenProvider.invalidate(provider, old_token)
     assert {:ok, "new-token"} = TokenProvider.token(provider)
+    Req.Test.verify!()
+  end
+
+  test "returns a second 401 without replaying again" do
+    Req.Test.expect(__MODULE__, fn conn -> token_response(conn, "rejected-token", 60) end)
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert conn.host == "discover.search.hereapi.com"
+      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer rejected-token"]
+      Plug.Conn.send_resp(conn, 401, "")
+    end)
+
+    Req.Test.expect(__MODULE__, fn conn -> token_response(conn, "also-rejected", 60) end)
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer also-rejected"]
+      Plug.Conn.send_resp(conn, 401, "no access")
+    end)
+
+    provider = start_provider(credentials_properties: @properties)
+    client = HereEx.new(token_provider: provider, req_options: req_options())
+
+    assert {:error, %Req.Response{status: 401, body: "no access"}} =
+             HereEx.GeocodingSearch.discover(client, q: "Berlin", at: "52.52,13.4")
+
     Req.Test.verify!()
   end
 
