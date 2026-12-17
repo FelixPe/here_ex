@@ -10,7 +10,7 @@ Requests use Req with Finch as the default transport.
 Once published on Hex, add `here_ex` to your dependencies. HereEx requires Elixir 1.18 or later.
 
 ```elixir
-{:here_ex, "~> 0.1.0"}
+{:here_ex, "~> 0.3.0"}
 ```
 
 ## Estimate a location
