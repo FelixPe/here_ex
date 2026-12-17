@@ -34,7 +34,7 @@ defmodule HereEx.Positioning do
   without sending the positioning request. A positioning HTTP 401 discards
   the rejected managed token and replays the POST once with a fresh token.
   """
-  @spec locate(HereEx.t(), map(), keyword()) :: HereEx.Request.result()
+  @spec locate(HereEx.t(), map(), keyword()) :: HereEx.result()
   def locate(%HereEx{} = client, measurements, opts \\ [])
       when is_map(measurements) do
     params =

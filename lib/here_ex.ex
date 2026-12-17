@@ -16,6 +16,11 @@ defmodule HereEx do
             token_provider: GenServer.server() | nil
           }
 
+  @typedoc "Result of an API call."
+  @type result ::
+          {:ok, term()}
+          | {:error, Req.Response.t() | Exception.t() | {:oauth, HereEx.TokenProvider.reason()}}
+
   @doc """
   Creates a client with exactly one of `:api_key`, `:bearer_token`, or
   `:token_provider` (a `HereEx.TokenProvider` process name or PID).

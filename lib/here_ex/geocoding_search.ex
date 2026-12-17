@@ -21,48 +21,48 @@ defmodule HereEx.GeocodingSearch do
           %{optional(atom() | String.t()) => String.t() | number() | boolean()} | [param()]
 
   @doc "Finds coordinates and address details from a free-form or structured address query."
-  @spec geocode(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec geocode(HereEx.t(), params(), keyword()) :: HereEx.result()
   def geocode(client, params, opts \\ []), do: get(client, "geocode", params, opts)
 
   @doc "Finds the nearest address to a coordinate."
-  @spec reverse_geocode(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec reverse_geocode(HereEx.t(), params(), keyword()) :: HereEx.result()
   def reverse_geocode(client, params, opts \\ []), do: get(client, "revgeocode", params, opts)
 
   @doc "Searches for places and addresses with a free-form query."
-  @spec discover(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec discover(HereEx.t(), params(), keyword()) :: HereEx.result()
   def discover(client, params, opts \\ []), do: get(client, "discover", params, opts)
 
   @doc "Searches for places by category, name, or other filters."
-  @spec browse(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec browse(HereEx.t(), params(), keyword()) :: HereEx.result()
   def browse(client, params, opts \\ []), do: get(client, "browse", params, opts)
 
   @doc "Completes a partial address query."
-  @spec autocomplete(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec autocomplete(HereEx.t(), params(), keyword()) :: HereEx.result()
   def autocomplete(client, params, opts \\ []), do: get(client, "autocomplete", params, opts)
 
   @doc "Suggests addresses and places for a partial search query."
-  @spec autosuggest(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec autosuggest(HereEx.t(), params(), keyword()) :: HereEx.result()
   def autosuggest(client, params, opts \\ []), do: get(client, "autosuggest", params, opts)
 
   @doc "Fetches a result by its HERE `id`."
-  @spec lookup(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec lookup(HereEx.t(), params(), keyword()) :: HereEx.result()
   def lookup(client, params, opts \\ []), do: get(client, "lookup", params, opts)
 
   @doc "Runs Discover as a POST, sending `route` in the form body when supplied."
-  @spec discover_post(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec discover_post(HereEx.t(), params(), keyword()) :: HereEx.result()
   def discover_post(client, params, opts \\ []), do: post_search(client, "discover", params, opts)
 
   @doc "Runs Browse as a POST, sending `route` in the form body when supplied."
-  @spec browse_post(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec browse_post(HereEx.t(), params(), keyword()) :: HereEx.result()
   def browse_post(client, params, opts \\ []), do: post_search(client, "browse", params, opts)
 
   @doc "Runs Autosuggest as a POST, sending `route` in the form body when supplied."
-  @spec autosuggest_post(HereEx.t(), params(), keyword()) :: Request.result()
+  @spec autosuggest_post(HereEx.t(), params(), keyword()) :: HereEx.result()
   def autosuggest_post(client, params, opts \\ []),
     do: post_search(client, "autosuggest", params, opts)
 
   @doc "Fetches multiple results by HERE ID. The list of IDs is sent in the form body."
-  @spec lookup_many(HereEx.t(), [String.t()], params(), keyword()) :: Request.result()
+  @spec lookup_many(HereEx.t(), [String.t()], params(), keyword()) :: HereEx.result()
   def lookup_many(client, ids, params \\ [], opts \\ []) when is_list(ids) do
     run(client, :post, "lookup", params, opts, form: [ids: Enum.join(ids, ",")])
   end
@@ -74,7 +74,7 @@ defmodule HereEx.GeocodingSearch do
   `at` or `in`. Shared parameters such as `lang` go in `params`. The
   sub-requests are sent as newline-separated query strings in the body.
   """
-  @spec multi_reverse_geocode(HereEx.t(), [params()], params(), keyword()) :: Request.result()
+  @spec multi_reverse_geocode(HereEx.t(), [params()], params(), keyword()) :: HereEx.result()
   def multi_reverse_geocode(client, subrequests, params \\ [], opts \\ [])
       when is_list(subrequests) do
     body = Enum.map_join(subrequests, "\n", &URI.encode_query/1)

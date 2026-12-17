@@ -3,11 +3,7 @@ defmodule HereEx.Request do
 
   alias HereEx.TokenProvider
 
-  @type result ::
-          {:ok, term()}
-          | {:error, Req.Response.t() | Exception.t() | {:oauth, TokenProvider.reason()}}
-
-  @spec run(HereEx.t(), keyword()) :: result()
+  @spec run(HereEx.t(), keyword()) :: HereEx.result()
   def run(%HereEx{} = client, opts) do
     {params, opts} = Keyword.pop(opts, :params, [])
     {request_id, opts} = Keyword.pop(opts, :request_id)
