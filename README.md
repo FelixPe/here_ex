@@ -66,8 +66,11 @@ rotating file credentials. If the contents come from injected runtime
 configuration, restart the application with the updated secret.
 
 If token acquisition fails, `HereEx.Positioning.locate/3` returns
-`{:error, {:oauth, reason}}` without sending a positioning request. An
-already-sent positioning request is not replayed if HERE rejects its token.
+`{:error, {:oauth, reason}}` without sending a positioning request. If HERE
+returns HTTP 401 to a positioning request that used a managed token, HereEx
+returns that response as an error without replaying the POST. It discards the
+rejected token if it is still cached, so the next call fetches a fresh token
+unless another caller has already done so.
 
 For tokens you manage yourself, use
 `HereEx.new(bearer_token: System.fetch_env!("HERE_ACCESS_TOKEN"))`. Supply

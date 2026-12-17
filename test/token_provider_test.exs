@@ -121,13 +121,47 @@ defmodule HereEx.TokenProviderTest do
     Req.Test.verify!()
   end
 
-  test "does not replay the positioning POST when HERE rejects the bearer token" do
+  test "refreshes a rejected bearer token on the next positioning call without replaying the POST" do
     Req.Test.expect(__MODULE__, fn conn -> token_response(conn, "rejected-token", 60) end)
-    Req.Test.expect(__MODULE__, fn conn -> Plug.Conn.send_resp(conn, 401, "") end)
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer rejected-token"]
+      Plug.Conn.send_resp(conn, 401, "rejected")
+    end)
 
     provider = start_provider(credentials_properties: @properties)
     client = HereEx.new(token_provider: provider, req_options: req_options())
-    assert {:error, %Req.Response{status: 401}} = Positioning.locate(client, %{})
+
+    assert {:error, %Req.Response{status: 401, body: "rejected"}} =
+             Positioning.locate(client, %{})
+
+    Req.Test.verify!()
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert conn.host == "account.api.here.com"
+      token_response(conn, "replacement-token", 60)
+    end)
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer replacement-token"]
+      Req.Test.json(conn, %{})
+    end)
+
+    assert {:ok, %{}} = Positioning.locate(client, %{})
+    Req.Test.verify!()
+  end
+
+  test "a late rejection does not invalidate a replacement token" do
+    Req.Test.expect(__MODULE__, fn conn -> token_response(conn, "old-token", 60) end)
+    Req.Test.expect(__MODULE__, fn conn -> token_response(conn, "new-token", 60) end)
+
+    provider = start_provider(credentials_properties: @properties)
+    assert {:ok, old_token} = TokenProvider.token(provider)
+    assert :ok = TokenProvider.invalidate(provider, old_token)
+    assert {:ok, "new-token"} = TokenProvider.token(provider)
+
+    assert :ok = TokenProvider.invalidate(provider, old_token)
+    assert {:ok, "new-token"} = TokenProvider.token(provider)
     Req.Test.verify!()
   end
 

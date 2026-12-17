@@ -52,8 +52,17 @@ defmodule HereEx.TokenProvider do
   Errors do not include token endpoint response bodies or credentials.
   """
   @spec token(GenServer.server()) :: {:ok, String.t()} | {:error, reason()}
-  def token(server) do
-    GenServer.call(server, :token, :infinity)
+  def token(server), do: call(server, :token)
+
+  @doc false
+  @spec invalidate(GenServer.server(), String.t()) :: :ok | {:error, :unavailable}
+  def invalidate(server, token) do
+    # GenServer exits can include the call message; don't put a bearer token in it.
+    call(server, {:invalidate, :crypto.hash(:sha256, token)})
+  end
+
+  defp call(server, message) do
+    GenServer.call(server, message, :infinity)
   catch
     :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal, :shutdown] ->
       {:error, :unavailable}
@@ -93,6 +102,16 @@ defmodule HereEx.TokenProvider do
         end
     end
   end
+
+  def handle_call({:invalidate, digest}, _from, %{cached: {token, _renew_at}} = state) do
+    if :crypto.hash(:sha256, token) == digest do
+      {:reply, :ok, %{state | cached: nil}}
+    else
+      {:reply, :ok, state}
+    end
+  end
+
+  def handle_call({:invalidate, _digest}, _from, state), do: {:reply, :ok, state}
 
   defp read_credentials(opts) do
     case {opts[:credentials_file], opts[:credentials_properties]} do
